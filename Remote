@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Remote Screen Share (CodePen Test)</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+    input { font-size: 18px; padding: 5px; width: 150px; text-transform: uppercase; }
+    button { font-size: 18px; padding: 8px 16px; margin-left: 10px; cursor: pointer; }
+    #status { margin-top: 20px; font-weight: bold; color: green; }
+  </style>
+</head>
+<body>
+
+  <h1>Remote Screen Share (CodePen Test)</h1>
+  <label>Enter 8-char Session ID:</label>
+  <input id="sessionInput" maxlength="9" placeholder="XXXX-XXXX">
+  <button id="startBtn">Start Sharing</button>
+  <div id="status">Not connected</div>
+
+  <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+  <script>
+    const sessionInput = document.getElementById('sessionInput');
+    const startBtn = document.getElementById('startBtn');
+    const status = document.getElementById('status');
+
+    // Auto-insert dash after 4 characters
+    sessionInput.addEventListener('input', () => {
+      let val = sessionInput.value.replace(/-/g,'').toUpperCase();
+      if(val.length > 4) val = val.slice(0,4) + '-' + val.slice(4,8);
+      sessionInput.value = val;
+    });
+
+    let peer, conn, call;
+
+    startBtn.onclick = async () => {
+      const sessionID = sessionInput.value.trim();
+      if(sessionID.length !== 9 || sessionID.indexOf('-') !== 4){
+        alert("Enter valid 8-char session ID (XXXX-XXXX)");
+        return;
+      }
+
+      try {
+        // CodePen iframe workaround: use getUserMedia if getDisplayMedia is blocked
+        let stream;
+        if(navigator.mediaDevices.getDisplayMedia){
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        } else if(navigator.mediaDevices.getUserMedia){
+          // fallback to webcam if display sharing unavailable
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          alert("Screen sharing blocked in this environment. Using webcam instead.");
+        } else {
+          alert("Screen sharing not supported in this browser.");
+          return;
+        }
+
+        status.textContent = "Sharing started. Connecting to VAR panel...";
+
+        // Initialize PeerJS
+        peer = new Peer(undefined, { debug: 2 });
+        peer.on('open', id => {
+          conn = peer.connect(sessionID);
+          conn.on('open', () => {
+            status.textContent = "Connected to VAR panel! Streaming now.";
+            call = peer.call(sessionID, stream);
+          });
+        });
+
+        peer.on('error', err => {
+          console.error(err);
+          status.textContent = "Connection error: " + err;
+        });
+
+      } catch(err) {
+        console.error(err);
+        alert("Sharing failed: " + err.message);
+      }
+    };
+  </script>
+</body>
+</html>
